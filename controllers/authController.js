@@ -12,7 +12,7 @@ export async function login(req, res) {
   if (!email || !password) return res.status(400).json({ message: 'Email and password are required' });
 
   const admin = await Admin.findOne({ email: String(email).toLowerCase().trim() }).select('+password');
-  if (!admin || !(await admin.matchPassword(password))) {
+  if (!admin || !(await admin.matchPassword(String(password)))) {
     return res.status(401).json({ message: 'Invalid email or password' });
   }
 
@@ -33,7 +33,9 @@ export async function changePassword(req, res) {
   if (!currentPassword || !newPassword) {
     return res.status(400).json({ message: 'Current and new password are required' });
   }
-  if (newPassword.length < 6) return res.status(400).json({ message: 'New password must be at least 6 characters' });
+  if (typeof newPassword !== 'string' || newPassword.length < 8) {
+    return res.status(400).json({ message: 'New password must be at least 8 characters' });
+  }
 
   const admin = await Admin.findById(req.admin._id).select('+password');
   if (!(await admin.matchPassword(currentPassword))) {
@@ -41,5 +43,6 @@ export async function changePassword(req, res) {
   }
   admin.password = newPassword;
   await admin.save();
-  res.json({ message: 'Password updated successfully' });
+  // Old tokens (other devices) are now invalid; give this session a fresh one
+  res.json({ message: 'Password updated successfully', token: signToken(admin._id) });
 }

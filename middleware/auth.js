@@ -10,6 +10,9 @@ export async function protect(req, res, next) {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const admin = await Admin.findById(decoded.id);
     if (!admin) return res.status(401).json({ message: 'Admin account not found' });
+    if (admin.changedPasswordAfter(decoded.iat)) {
+      return res.status(401).json({ message: 'Password was changed, please login again' });
+    }
     req.admin = admin;
     next();
   } catch {

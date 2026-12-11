@@ -18,6 +18,10 @@ export function errorHandler(err, req, res, _next) {
     message = 'Invalid JSON body';
   }
 
-  if (status === 500) console.error(err);
+  if (status >= 500) {
+    console.error(err);
+    // Don't leak internal error details to clients in production
+    if (process.env.NODE_ENV === 'production') message = 'Server error';
+  }
   res.status(status).json({ message });
 }

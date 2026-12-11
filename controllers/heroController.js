@@ -4,6 +4,16 @@ import { destroyAsset } from '../config/cloudinary.js';
 const toBool = (v) => v === true || v === 'true' || v === '1' || v === 'on';
 const isUrl = (v) => typeof v === 'string' && /^https?:\/\//.test(v);
 
+// Button links end up in an <a href> on the website: only allow http(s), mailto/tel, #anchors and
+// relative paths – never javascript:, data: etc.
+const isSafeLink = (v) => {
+  const link = String(v || '').trim();
+  if (!link) return true;
+  if (/^(https?:\/\/|mailto:|tel:|#|\/(?!\/)|\.\.?\/)/i.test(link)) return true;
+  // plain relative paths like "press-shop.html" (no scheme)
+  return !/^[a-z][a-z0-9+.-]*:/i.test(link) && !link.startsWith('//');
+};
+
 /*
  * Body (JSON) sent by the admin panel after it uploaded the files to Cloudinary:
  * {
@@ -20,7 +30,15 @@ function readBody(body) {
     if (body[k] !== undefined) data[k] = String(body[k]);
   });
   ['primaryButton', 'secondaryButton'].forEach((k) => {
-    if (body[k] !== undefined) data[k] = { text: body[k]?.text || '', link: body[k]?.link || '' };
+    if (body[k] !== undefined) {
+      const link = String(body[k]?.link || '').trim();
+      if (!isSafeLink(link)) {
+        const err = new Error(`Invalid link for ${k}: use http(s)://, #section or a page path`);
+        err.status = 400;
+        throw err;
+      }
+      data[k] = { text: String(body[k]?.text || ''), link };
+    }
   });
   if (body.isActive !== undefined) data.isActive = toBool(body.isActive);
   if (body.order !== undefined && body.order !== '') data.order = Number(body.order);

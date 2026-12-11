@@ -4,6 +4,11 @@ import { destroyAsset } from '../config/cloudinary.js';
 
 const toBool = (v) => v === true || v === 'true' || v === '1' || v === 'on';
 const isUrl = (v) => typeof v === 'string' && /^https?:\/\//.test(v);
+const isSafeLink = (v) => {
+  const link = String(v || '').trim();
+  if (!link) return true;
+  return !/^[a-z][a-z0-9+.-]*:/i.test(link) || /^(https?|mailto|tel):/i.test(link);
+};
 
 // Body (JSON): { name, link, icon, isActive, order, image, imagePublicId }
 function readBody(body) {
@@ -11,6 +16,11 @@ function readBody(body) {
   ['name', 'link', 'icon'].forEach((k) => {
     if (body[k] !== undefined) data[k] = String(body[k]);
   });
+  if (data.link !== undefined && (!isSafeLink(data.link) || data.link.trim().startsWith('//'))) {
+    const err = new Error('Invalid link: use http(s)://, #section or a page path');
+    err.status = 400;
+    throw err;
+  }
   if (body.isActive !== undefined) data.isActive = toBool(body.isActive);
   if (body.order !== undefined && body.order !== '') data.order = Number(body.order);
   return data;

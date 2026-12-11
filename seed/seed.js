@@ -69,10 +69,12 @@ async function run() {
   if (await Admin.exists({ email })) {
     console.log(`Admin already exists: ${email}`);
   } else {
+    const password = process.env.ADMIN_PASSWORD;
+    if (!password || password.length < 8) throw new Error('Set ADMIN_PASSWORD (min 8 characters) in .env');
     await Admin.create({
       name: process.env.ADMIN_NAME || 'Admin User',
       email,
-      password: process.env.ADMIN_PASSWORD || 'Admin@123',
+      password,
     });
     console.log(`Admin created: ${email}`);
   }
